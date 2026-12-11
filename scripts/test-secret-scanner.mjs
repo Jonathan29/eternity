@@ -6,11 +6,12 @@ const executable = process.argv[2] || 'gitleaks';
 const synthetic = randomBytes(32).toString('hex');
 const samples = [
   ['supabase-secret', ['sb', 'secret', synthetic].join('_')],
-  ['supabase-service-jwt', `SUPABASE_SERVICE_ROLE_KEY="${['eyJhbGciOiJIUzI1NiJ9', 'eyJyb2xlIjoic2VydmljZV9yb2xlIn0', synthetic].join('.')}"`],
-  ['api-bible-assignment', `API_BIBLE_KEY=${synthetic}`],
-  ['posthog-assignment', `POSTHOG_API_KEY="${synthetic}"`],
-  ['fcm-apns-assignment', `FCM_SERVER_KEY="${synthetic}"`],
-  ['fcm-apns-assignment', `APNS_TOKEN=${synthetic}`],
+  ['service-jwt', `SUPABASE_SERVICE_ROLE_KEY="${['eyJhbGciOiJIUzI1NiJ9', 'eyJyb2xlIjoic2VydmljZV9yb2xlIn0', synthetic].join('.')}"`],
+  ['provider-assignment', `API_BIBLE_KEY=${synthetic}`],
+  ['provider-assignment', `POSTHOG_PROJECT_KEY="${synthetic}"`],
+  ['generic-api-key', `POSTHOG_API_KEY="${synthetic}"`],
+  ['provider-assignment', `FCM_SERVER_KEY="${synthetic}"`],
+  ['provider-assignment', `APNS_TOKEN=${synthetic}`],
   ['gcp-api-key', ['AI', 'za', randomBytes(48).toString('base64url').slice(0, 35)].join('')],
   ['private-key', ['-----BEGIN PRIVATE', 'KEY-----\n', synthetic, '\n-----END PRIVATE', 'KEY-----'].join(' ')],
 ];

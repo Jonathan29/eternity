@@ -33,15 +33,22 @@ test('checks nested site files and reports locations without source values', asy
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('the site-check command fails on an injected site file', async () => {
-  const file = `assets/security-regression-${randomUUID()}.js`;
-  await writeFile(file, 'element.innerHTML = "synthetic-marker"; eval("synthetic-marker");', { flag: 'wx' });
-  try {
-    const result = spawnSync(process.execPath, ['scripts/check-site.mjs', '--static'], { encoding: 'utf8', windowsHide: true });
-    assert.equal(result.status, 1);
-    const output = result.stdout + result.stderr;
-    assert(output.includes(`${file}:1: forbidden innerHTML`));
-    assert(output.includes(`${file}:1: forbidden eval`));
-    assert(!output.includes('synthetic-marker'));
-  } finally { await rm(file); }
-});
+for (const [name, source] of [
+  ['innerHTML', 'element.innerHTML = "synthetic-marker";'],
+  ['outerHTML', 'element.outerHTML = "synthetic-marker";'],
+  ['insertAdjacentHTML', 'element.insertAdjacentHTML("beforeend", "synthetic-marker");'],
+  ['document.write', 'document.write("synthetic-marker");'],
+  ['eval', 'eval("synthetic-marker");'],
+]) {
+  test(`the site-check command fails on injected ${name}`, async () => {
+    const file = `assets/security-regression-${randomUUID()}.js`;
+    await writeFile(file, source, { flag: 'wx' });
+    try {
+      const result = spawnSync(process.execPath, ['scripts/check-site.mjs', '--static'], { encoding: 'utf8', windowsHide: true });
+      assert.equal(result.status, 1);
+      const output = result.stdout + result.stderr;
+      assert(output.includes(`${file}:1: forbidden ${name}`));
+      assert(!output.includes('synthetic-marker'));
+    } finally { await rm(file); }
+  });
+}

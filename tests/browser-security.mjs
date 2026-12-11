@@ -1,10 +1,20 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
-import { writeFile, rm } from 'node:fs/promises';
+import { readFile, writeFile, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 
 const base = 'http://127.0.0.1:4173';
 const sdk = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.102.1/dist/umd/supabase.js';
+// Optional local SDK bytes keep restricted-network runs reproducible without bypassing SRI.
+const sdkFileIndex = process.argv.indexOf('--sdk-file');
+let sdkBytes;
+if (sdkFileIndex !== -1) {
+  assert(process.argv[sdkFileIndex + 1], '--sdk-file requires a path');
+  sdkBytes = await readFile(process.argv[sdkFileIndex + 1]);
+  const sri = 'sha384-' + createHash('sha384').update(sdkBytes).digest('base64');
+  assert.equal(sri, 'sha384-7R35uvsRMxI91PEqx2dijM/SZmh0TrM+r+kZ/+Jd2D5yaDSH9w3FxJQmxxsY509e', 'Cached SDK must match the published SRI');
+}
 const frameServer = createServer((request, response) => {
   response.writeHead(200, { 'Content-Type': 'text/html' });
   response.end(`<iframe src="${base}/eternity/eliminar-cuenta.html"></iframe>`);
@@ -15,6 +25,11 @@ const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIG
 let ownsLocalOverride = false;
 try {
   const context = await browser.newContext();
+  if (sdkBytes) {
+    await context.route(sdk, route => route.fulfill({ contentType: 'application/javascript', body: sdkBytes }));
+    await context.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+    console.log('PASS: local SDK bytes match SHA-384 SRI; Google Fonts replaced with empty CSS for this functional test.');
+  }
   const actions = [], authCalls = [], scriptErrors = [];
   // Fulfill every Supabase request in-process: no production connection or local DB is used.
   const handleBackend = async route => {
@@ -98,6 +113,7 @@ try {
     const frame = page.frameLocator('iframe');
     await frame.locator('h1').waitFor();
     await frame.locator('.theme-toggle:not([hidden])').waitFor();
+    await frame.locator('#flow').waitFor({ state: 'hidden' });
     assert.equal(await frame.locator('#flow').isVisible(), false);
     assert.equal(await frame.locator('#sign-in').isDisabled(), true);
     // Dispatching synthetic submits must not reach Auth, even without a visible control.
@@ -125,6 +141,7 @@ try {
   console.log('PASS: local 55321 override supports the same deletion contract; production CSP in dist is unchanged.');
   await context.close();
   const noScripts = await browser.newContext({ javaScriptEnabled: false });
+  await noScripts.route('https://**/*', route => route.abort());
   const noScriptPage = await noScripts.newPage();
   await noScriptPage.goto(`${base}/eternity/eliminar-cuenta.html`);
   assert.equal(await noScriptPage.locator('#login-form').isVisible(), false);

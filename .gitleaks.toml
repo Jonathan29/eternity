@@ -1,38 +1,28 @@
-title = "Eternity security hardening"
-
+title = "Eternity secret boundaries"
 [extend]
 useDefault = true
 
 [[rules]]
 id = "supabase-secret"
-description = "Supabase secret credential"
-regex = '''sb_secret_[A-Za-z0-9_-]{20,}'''
+description = "Supabase server secret"
+regex = '''sb_secret_[A-Za-z0-9_-]{16,}'''
 keywords = ["sb_secret_"]
 
 [[rules]]
-id = "supabase-service-jwt"
-description = "Assigned Supabase service-role JWT"
-regex = '''(?i)(?:service_role(?:_key)?|supabase_secret_keys)\s*["']?\s*[:=]\s*["']?(eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)'''
-secretGroup = 1
-keywords = ["service_role", "supabase_secret_keys"]
+id = "service-jwt"
+description = "Assigned JWT credential (including service-role JWTs)"
+regex = '''eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{16,}'''
+keywords = ["eyJ"]
 
 [[rules]]
-id = "api-bible-assignment"
-description = "Assigned API.Bible credential"
-regex = '''(?i)(?:api_bible_key|api[-_]?bible[-_]?key)\s*["']?\s*[:=]\s*["']?([A-Za-z0-9_-]{20,})'''
+id = "provider-assignment"
+description = "API.Bible, PostHog or push credential assigned a literal"
+regex = '''(?i)(?:api[_-]?bible[_-]?key|posthog[_-]?(?:project[_-]?)?key|fcm[_-]?(?:server[_-]?)?key|apns[_-]?(?:auth[_-]?)?(?:key|token))["']?[ \t]*[=:][ \t]*["']?([a-zA-Z0-9_+/=-]{20,})'''
 secretGroup = 1
-keywords = ["api_bible", "api-bible", "apibible"]
+entropy = 3.0
 
 [[rules]]
-id = "posthog-assignment"
-description = "Assigned PostHog credential"
-regex = '''(?i)posthog[_-]?(?:api[_-]?)?(?:key|token)\s*["']?\s*[:=]\s*["']?([A-Za-z0-9_-]{20,})'''
-secretGroup = 1
-keywords = ["posthog"]
-
-[[rules]]
-id = "fcm-apns-assignment"
-description = "Assigned FCM or APNs credential"
-regex = '''(?i)(?:fcm|apns)[_-](?:server[_-])?(?:key|secret|token)\s*["']?\s*[:=]\s*["']?([A-Za-z0-9_:/+.=-]{20,})'''
-secretGroup = 1
-keywords = ["fcm", "apns"]
+id = "apns-private-key"
+description = "Private key material, including APNs signing keys"
+regex = '''-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----'''
+keywords = ["PRIVATE KEY"]
